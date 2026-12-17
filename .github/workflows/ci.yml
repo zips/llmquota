@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lua:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y lua5.1 lua5.4 luajit
+      - run: lua5.1 test/run.lua
+      - run: lua5.4 test/run.lua
+      - run: luajit test/run.lua
+      - name: Every script compiles in Lua 5.1, the version inside Redis
+        run: for f in scripts/*.lua lua/*.lua examples/*.lua; do luac5.1 -p "$f" || exit 1; done
+
+  server:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["redis:6", "redis:7", "valkey/valkey:8"]
+    services:
+      db:
+        image: ${{ matrix.image }}
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y redis-tools
+      - run: bash test/integration.sh
